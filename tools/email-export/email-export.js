@@ -6,7 +6,9 @@
  * aem.page when run outside Experience Workspace). The conversion is in convert.js.
  */
 import DA_SDK from 'https://da.live/nx/utils/sdk.js';
-import { createContext, convert } from './convert.js';
+import {
+  createContext, convert, GMAIL_CLIP, SIZE_WARN,
+} from './convert.js';
 
 const ADMIN = 'https://admin.hlx.page';
 const DEFAULT = { org: 'cpilsworth', site: 'azcom' };
@@ -20,7 +22,10 @@ const state = {
   liveOrigin: '',
   utm: true,
   footer: true,
+  mode: 'template', // template | block
+  mcPreview: false, // use Mailchimp's own Preview text field
   preheader: null, // null = taken from the page
+  view: 'desktop', // preview: desktop | phone | dark
   result: null,
   status: null, // { live, preview }
   message: null,
@@ -86,7 +91,14 @@ async function fetchLogo() {
     const src = img?.getAttribute('src');
     if (!src || !/\/media_[0-9a-f]+\.png/.test(src)) return null;
     const url = new URL(src, `${state.liveOrigin}/`);
-    return { src: `${state.liveOrigin}${url.pathname}?width=320&format=png&optimize=medium`, alt: img.alt || 'AstraZeneca' };
+    // the white logo for dark mode ships with the site code
+    const dark = `${state.liveOrigin}/icons/logo-az-white.png`;
+    const darkOk = await fetch(dark, { method: 'HEAD' }).then((r) => r.ok).catch(() => false);
+    return {
+      src: `${state.liveOrigin}${url.pathname}?width=320&format=png&optimize=medium`,
+      dark: darkOk ? dark : null,
+      alt: img.alt || 'AstraZeneca',
+    };
   } catch {
     return null;
   }
@@ -129,12 +141,14 @@ async function build() {
       state.preheader == null ? fetchDescription(state.path) : '',
     ]);
     const ctx = createContext({
-      org: state.org, site: state.site, path: state.path, liveOrigin: state.liveOrigin, utm: state.utm,
+      org: state.org, site: state.site, path: state.path, liveOrigin: state.liveOrigin, utm: state.utm, mode: state.mode,
     });
     state.result = convert(plain, ctx, {
-      preheader: state.preheader,
+      previewText: state.preheader,
       description,
+      mcPreviewText: state.mcPreview,
       logoUrl: logo?.src,
+      darkLogoUrl: logo?.dark,
       logoAlt: logo?.alt,
       mailchimpFooter: state.footer,
     });
@@ -150,11 +164,17 @@ async function build() {
 
 /* ---------- output ---------- */
 
+const PASTE_HINT = {
+  template: 'Copied. In Mailchimp: Content, Email templates, Create template, Code your own, Paste in code, then save.',
+  block: 'Copied. In a Mailchimp email: add a Code block (Content, then Code), paste, then save.',
+};
+
 async function copyHtml() {
   const { html } = state.result;
+  const hint = PASTE_HINT[state.mode];
   try {
     await navigator.clipboard.writeText(html);
-    state.message = { type: 'success', text: 'Copied. In Mailchimp: Create a template, choose Code your own, paste, then save.' };
+    state.message = { type: 'success', text: hint };
   } catch {
     // clipboard access can be blocked inside the Experience Workspace frame
     const area = root.querySelector('.ee-code');
@@ -163,14 +183,14 @@ async function copyHtml() {
     area.select();
     const ok = document.execCommand && document.execCommand('copy'); // eslint-disable-line
     state.message = ok
-      ? { type: 'success', text: 'Copied. In Mailchimp: Create a template, choose Code your own, paste, then save.' }
+      ? { type: 'success', text: hint }
       : { type: 'info', text: 'Copying is blocked here. The HTML is selected below: press Ctrl+C or Cmd+C.' };
   }
   renderMessage();
 }
 
 function downloadHtml() {
-  const name = `${state.path.split('/').filter(Boolean).pop() || 'email'}-mailchimp.html`;
+  const name = `${state.path.split('/').filter(Boolean).pop() || 'email'}-mailchimp${state.mode === 'block' ? '-block' : ''}.html`;
   const a = h('a', { href: URL.createObjectURL(new Blob([state.result.html], { type: 'text/html' })), download: name });
   document.body.append(a);
   a.click();
@@ -185,19 +205,34 @@ function renderMessage() {
   box.replaceChildren(state.message ? h('p', { class: `ee-msg ee-msg-${state.message.type}`, role: state.message.type === 'error' ? 'alert' : 'status' }, state.message.text) : '');
 }
 
+const kb = (n) => `${Math.round(n / 1024)} KB`;
+
 function renderChecks() {
   const r = state.result.report;
   const items = [];
   const st = state.status;
-  if (st && st.live !== 200) items.push(['warn', 'The page is not published on aem.live, so "View online" and "Read the full press release" will be broken until it is.']);
-  else if (st && st.previewModified && st.liveModified && new Date(st.previewModified) > new Date(st.liveModified)) items.push(['warn', 'Preview is newer than the published page: the email shows the preview, the online links show the older published version.']);
-  if (r.missingAlt) items.push(['warn', `${r.missingAlt} image${r.missingAlt > 1 ? 's have' : ' has'} no alt text.`]);
+  if (st && st.live !== 200) items.push(['warn', 'The page is not published on aem.live, so the links to it will be broken until it is.']);
+  else if (st && st.previewModified && st.liveModified && new Date(st.previewModified) > new Date(st.liveModified)) items.push(['warn', 'Preview is newer than the published page: the email shows the preview, the links show the older published version.']);
+  if (r.bytes > GMAIL_CLIP) items.push(['warn', `${kb(r.bytes)}: over Gmail's 102 KB limit, so Gmail will cut the email off and hide the footer. Shorten the content.`]);
+  else if (r.bytes > SIZE_WARN) items.push(['warn', `${kb(r.bytes)}: close to Gmail's 102 KB limit once Mailchimp adds tracked links.`]);
+  else items.push(['ok', `${kb(r.bytes)}, well under Gmail's 102 KB limit.`]);
+  if (r.missingAlt) items.push(['warn', `${r.missingAlt} image${r.missingAlt > 1 ? 's have' : ' has'} no alt text, so ${r.missingAlt > 1 ? 'they show' : 'it shows'} nothing when images are blocked.`]);
+  r.externalImages.forEach((i) => items.push(['warn', `Image from another site: ${i.issue} (${i.url}).`]));
+  if (r.embeds) items.push(['info', `${r.embeds} video${r.embeds > 1 ? 's' : ''} replaced with a link to the page: email cannot play video.`]);
+  const removed = Object.entries(r.removed).map(([tag, n]) => `${n} ${tag}`);
+  if (removed.length) items.push(['info', `Removed (not supported in email): ${removed.join(', ')}.`]);
   if (r.unsafeLinks) items.push(['warn', `${r.unsafeLinks} link${r.unsafeLinks > 1 ? 's were' : ' was'} removed (not http, https or mailto).`]);
   if (r.generic.length) items.push(['info', `Shown as plain text (no email layout yet): ${[...new Set(r.generic)].join(', ')}.`]);
   if (r.dropped.length) items.push(['info', `Left out (web only): ${[...new Set(r.dropped)].join(', ')}.`]);
-  items.push(['ok', `${r.links} links, ${r.images} image${r.images === 1 ? '' : 's'}; inline styles only; no scripts, forms or classes.`]);
-  if (state.footer) items.push(['ok', 'Includes the unsubscribe link and *|LIST:ADDRESSLINE|* that Mailchimp requires.']);
-  else items.push(['warn', 'No footer: Mailchimp needs an unsubscribe link and your address in the campaign, so add them there.']);
+  items.push(['ok', `${r.links} links, ${r.images} image${r.images === 1 ? '' : 's'}; no scripts, forms or embeds.`]);
+  if (state.mode === 'template') {
+    items.push(['ok', 'Stacks to one column on phones; dark mode colours; Outlook-safe layout and button.']);
+    if (state.footer) items.push(['ok', 'Includes the unsubscribe link and *|LIST:ADDRESSLINE|* that Mailchimp requires.']);
+    else items.push(['warn', 'No footer: Mailchimp needs an unsubscribe link and your address in the campaign, so add them there.']);
+    if (state.mcPreview) items.push(['info', 'Preview text comes from the Preview text field in Mailchimp\'s campaign settings.']);
+  } else {
+    items.push(['info', 'Code block: inline styles only, so phones scale the layout down rather than stacking it, and there is no dark-mode styling. The drag-and-drop template provides the header, footer and preview text.']);
+  }
   return h('ul', { class: 'ee-checks' }, items.map(([t, text]) => h('li', { class: `ee-check ee-check-${t}` }, text)));
 }
 
@@ -228,12 +263,18 @@ function render() {
     },
     h('label', {}, 'Page', h('span', { class: 'ee-row' }, pathInput, h('button', { type: 'submit', class: 'ee-primary' }, state.result ? 'Reload' : 'Convert'))),
   );
+  const radio = (value, label) => h('label', { class: 'ee-check-label' }, h('input', {
+    type: 'radio', name: 'mode', value, checked: state.mode === value, onchange: () => { state.mode = value; build(); },
+  }), ` ${label}`);
+  const template = state.mode === 'template';
   const opts = h(
     'div',
     { class: 'ee-opts' },
-    h('label', {}, 'Preview text', preheader),
+    h('fieldset', { class: 'ee-mode' }, h('legend', {}, 'Paste into'), radio('template', 'A new "Code your own" template (full email)'), radio('block', 'A Code block in a drag-and-drop email (content only)')),
+    template && !state.mcPreview ? h('label', {}, 'Preview text', preheader) : null,
+    template ? h('label', { class: 'ee-check-label' }, h('input', { type: 'checkbox', checked: state.mcPreview, onchange: (e) => { state.mcPreview = e.target.checked; build(); } }), " Use Mailchimp's Preview text field instead") : null,
     h('label', { class: 'ee-check-label' }, h('input', { type: 'checkbox', checked: state.utm, onchange: (e) => { state.utm = e.target.checked; build(); } }), ' Add UTM tags to AstraZeneca links'),
-    h('label', { class: 'ee-check-label' }, h('input', { type: 'checkbox', checked: state.footer, onchange: (e) => { state.footer = e.target.checked; build(); } }), ' Mailchimp footer (unsubscribe, address)'),
+    template ? h('label', { class: 'ee-check-label' }, h('input', { type: 'checkbox', checked: state.footer, onchange: (e) => { state.footer = e.target.checked; build(); } }), ' Mailchimp footer (unsubscribe, address)') : null,
   );
 
   const children = [
@@ -243,15 +284,28 @@ function render() {
   ];
   if (state.busy) children.push(h('p', { class: 'ee-hint' }, 'Converting…'));
   if (state.result && !state.busy) {
+    // the preview frame applies the email's own media queries: a 380px frame shows the
+    // phone layout, and a color-scheme of dark switches prefers-color-scheme inside it
+    const phone = state.view === 'phone';
     const frame = h('iframe', {
-      class: 'ee-preview', title: 'Email preview', sandbox: '', referrerpolicy: 'no-referrer',
+      class: `ee-preview${phone ? ' ee-preview-phone' : ''}`,
+      title: `Email preview (${state.view})`,
+      sandbox: '',
+      referrerpolicy: 'no-referrer',
+      // the frame's color-scheme sets prefers-color-scheme inside it, whatever the author's OS
+      style: `color-scheme: ${state.view === 'dark' ? 'dark' : 'light'};`,
     });
     frame.srcdoc = state.result.html;
+    const tab = (v, label) => h('button', {
+      type: 'button', class: state.view === v ? 'is-active' : null, 'aria-pressed': String(state.view === v), onclick: () => { state.view = v; render(); },
+    }, label);
+    const tabs = h('div', { class: 'ee-tabs' }, tab('desktop', 'Desktop'), tab('phone', 'Phone'), state.mode === 'template' ? tab('dark', 'Dark mode') : null);
+    if (state.mode !== 'template' && state.view === 'dark') state.view = 'desktop';
     children.push(
       opts,
       h('div', { class: 'ee-actions' }, h('button', { type: 'button', class: 'ee-primary', onclick: copyHtml }, 'Copy HTML'), h('button', { type: 'button', onclick: downloadHtml }, 'Download .html')),
       h('section', { class: 'ee-report' }, h('h2', {}, 'Checks'), renderChecks()),
-      h('section', {}, h('h2', {}, 'Preview'), h('p', { class: 'ee-hint' }, `Subject suggestion: ${state.result.title}`), frame),
+      h('section', {}, h('h2', {}, 'Preview'), h('p', { class: 'ee-hint' }, `Subject suggestion: ${state.result.title}. The preview is a browser rendering: test real clients with Mailchimp's Inbox Preview.`), tabs, frame),
       h('textarea', {
         class: 'ee-code', readonly: true, rows: 10, hidden: true, 'aria-label': 'Email HTML',
       }, state.result.html),
