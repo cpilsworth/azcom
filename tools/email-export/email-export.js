@@ -274,8 +274,11 @@ function render() {
   // Prepare menu: the open document. Fullscreen app: #/path, ?path= or the editor's hash.
   const query = new URLSearchParams(window.location.search).get('path');
   const hash = (window.location.hash || context.hash || '').replace(/^#/, '');
-  const fromContext = context.path && !/\/tools\/email-export/.test(context.path) ? context.path : '';
-  const start = fromContext || query || (hash.startsWith('/') ? hash : '');
+  // context.path is the open document in the Prepare menu, but this app's own path when it
+  // runs fullscreen (da.live/app/...), with or without a leading slash
+  const own = (p) => /(^|\/)tools\/email-export(\/|$)/.test(p || '');
+  const asPath = (p) => (p && !own(p) ? `/${p.replace(/^\/+/, '')}` : '');
+  const start = asPath(context.path) || asPath(query) || (hash.startsWith('/') ? asPath(hash) : '');
   if (start) state.path = cleanPath(start);
   render();
   if (state.path) build();
