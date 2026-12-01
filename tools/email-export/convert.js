@@ -110,7 +110,19 @@ function imageUrl(img, ctx, width) {
 
 const LINK_STYLE = `color:${C.mulberry};text-decoration:underline;`;
 
+// Authored text often has a non-breaking space next to an ordinary one (copied from Word or
+// another site); in an email they leave visible gaps, so a run of mixed spaces becomes one.
+const tidySpaces = (html) => html
+  .replace(/(?:&#160;|&nbsp;|\u00a0)+(?=[ \t\n]|<(?:em|strong|span|sup|a)[\s>])/g, '')
+  .replace(/(<\/(?:em|strong|span|a)>)[ \t\n]*(?:&#160;|&nbsp;|\u00a0)+/g, '$1 ')
+  .replace(/([ \t\n])(?:&#160;|&nbsp;|\u00a0)+/g, '$1')
+  .replace(/[ \t\n]{2,}/g, ' ');
+
 function inline(node, ctx) {
+  return tidySpaces(inlineRaw(node, ctx));
+}
+
+function inlineRaw(node, ctx) {
   let out = '';
   node.childNodes.forEach((n) => {
     if (n.nodeType === Node.TEXT_NODE) {
@@ -119,7 +131,7 @@ function inline(node, ctx) {
     }
     if (n.nodeType !== Node.ELEMENT_NODE) return;
     const tag = n.tagName.toLowerCase();
-    const inner = inline(n, ctx);
+    const inner = inlineRaw(n, ctx);
     if (tag === 'br') out += '<br>';
     else if (tag === 'a') {
       const href = safeHref(n.getAttribute('href'), ctx);
