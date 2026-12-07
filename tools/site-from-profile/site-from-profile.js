@@ -164,10 +164,29 @@ function describeCode(code) {
   return h('a', { href: url, target: '_blank', rel: 'noopener' }, `${code.owner}/${code.repo}`);
 }
 
-function describeAccess(access) {
-  const roles = access?.admin?.role;
-  if (!roles || !Object.keys(roles).length) return 'No roles (anyone can preview and publish)';
-  return Object.entries(roles).map(([role, users]) => `${role}: ${users.join(', ')}`).join(' · ');
+// Everyone with access to sites made from the profile, one entry per user or group,
+// with all of their roles; readers are the read-only da.live users from the app's metadata.
+function profileUsers(p) {
+  const users = new Map();
+  const add = (member, role) => {
+    if (!users.has(member)) users.set(member, []);
+    if (!users.get(member).includes(role)) users.get(member).push(role);
+  };
+  Object.entries(p.config?.access?.admin?.role || {}).forEach(([role, members]) => {
+    [].concat(members || []).forEach((m) => add(m, role));
+  });
+  profileReaders(p).forEach((m) => add(m, 'read-only'));
+  return [...users].map(([member, roles]) => ({ member, roles }));
+}
+
+function describeUsers(p) {
+  const users = profileUsers(p);
+  if (!users.length) return 'No roles (anyone can preview and publish)';
+  return h(
+    'ul',
+    { class: 'sfp-users' },
+    users.map(({ member, roles }) => h('li', {}, member, h('span', { class: 'sfp-muted' }, ` — ${roles.join(', ')}`))),
+  );
 }
 
 function renderProfile(p, onSelect) {
@@ -195,10 +214,8 @@ function renderProfile(p, onSelect) {
         {},
         h('dt', {}, 'Code'),
         h('dd', {}, describeCode(cfg.code)),
-        h('dt', {}, 'Access'),
-        h('dd', {}, describeAccess(cfg.access)),
-        profileReaders(p).length ? h('dt', {}, 'Readers') : null,
-        profileReaders(p).length ? h('dd', {}, `${profileReaders(p).join(', ')} (read-only in da.live)`) : null,
+        h('dt', {}, 'Users'),
+        h('dd', {}, describeUsers(p)),
       ),
     ),
   );
@@ -225,21 +242,11 @@ function renderSkipped(skipped) {
   return h('p', { class: 'sfp-hint' }, 'Not copied: ', skipped.map((s) => `${s.member} (${s.role}: ${s.reason})`).join('; '), '.');
 }
 
-// What step 3 will add, for the chosen profile and the name typed so far.
-function permissionPreview() {
-  const profile = state.profiles?.find((p) => p.name === state.selected);
-  const name = state.name.trim();
-  if (isSourceBus()) return [h('p', { class: 'sfp-hint' }, 'Nothing to add: on Source Bus, editing is controlled by the Admin API roles, so the profile\'s authors, publishers and admins can edit the site in da.live as soon as it exists, and changes to the profile apply to it.')];
-  if (!state.daPermissions) return [h('p', { class: 'sfp-hint' }, 'Nothing will be added: only the profile\'s users can preview and publish, and nobody new can edit the site in da.live until someone adds permissions.')];
-  if (!profile) return [];
-  const site = name && !nameProblem(name) ? name : '{site}';
-  const { rows, skipped } = rowsFor(site, profile);
-  if (!rows.length) return [h('p', { class: 'sfp-hint' }, `${profile.name} has no users to add.`), renderSkipped(skipped)];
-  return [
-    h('p', { class: 'sfp-hint' }, `Rows added to the permissions sheet of the ${state.org} org config, so the profile's users can also open and edit the site in da.live:`),
-    renderRows(rows),
-    renderSkipped(skipped),
-  ];
+// Step 4 says what will happen; the rows actually written are shown once the site exists.
+function permissionNote() {
+  if (isSourceBus()) return 'Nothing to add: on Source Bus, editing is controlled by the Admin API roles, so the profile\'s authors, publishers and admins can edit the site in da.live as soon as it exists, and changes to the profile apply to it.';
+  if (!state.daPermissions) return 'Nothing will be added: only the profile\'s users can preview and publish, and nobody new can edit the site in da.live until someone adds permissions.';
+  return `The profile's users are added to the permissions sheet of the ${state.org} org config; the rows added are listed after the site is created.`;
 }
 
 function renderPermissionResult(perm) {
@@ -368,7 +375,6 @@ function render() {
       hint.replaceChildren(...nameHint(state.name.trim(), p));
       hint.className = `sfp-hint${p ? ' sfp-hint-error' : ''}`;
       document.getElementById('sfp-create').disabled = !!p || !state.name.trim() || !state.selected;
-      document.getElementById('sfp-perm-preview')?.replaceChildren(...permissionPreview().filter(Boolean));
     },
   });
 
@@ -405,7 +411,7 @@ function render() {
         }),
         ' Give the profile\'s users access to the site in da.live',
       ),
-      h('div', { id: 'sfp-perm-preview' }, ...permissionPreview().filter(Boolean)),
+      h('p', { class: 'sfp-hint' }, permissionNote()),
     ),
     h(
       'div',

@@ -58,6 +58,8 @@ html, body {
 .sfp-profile dl { display: grid; grid-template-columns: max-content 1fr; gap: 2px 10px; margin: 2px 0 0; font-size: 12px; }
 .sfp-profile dt { color: var(--sfp-muted); }
 .sfp-profile dd { margin: 0; overflow-wrap: anywhere; }
+.sfp-profile .sfp-users { display: block; margin: 0; padding: 0; list-style: none; }
+.sfp-profile .sfp-users li { line-height: 1.5; }
 
 .sfp-field { display: flex; flex-direction: column; }
 
