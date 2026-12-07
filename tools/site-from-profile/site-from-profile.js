@@ -6,11 +6,17 @@
  * (https://content.da.live/{org}/{site}/); code, access and everything else come from the
  * profile. Calls the Admin API (admin.hlx.page) with the signed-in author's token, so the
  * author needs a role in the org that can read and write config.
+ *
+ * Profile roles only cover preview and publish. Editing in Experience Workspace is
+ * controlled by the `permissions` sheet of the org config (admin.da.live), so the app also
+ * adds rows there giving the profile's users matching access to the new site.
  */
 // eslint-disable-next-line import/no-unresolved
 import DA_SDK from 'https://da.live/nx/utils/sdk.js';
+import { permissionRows, mergePermissions } from './da-permissions.js';
 
 const ADMIN = 'https://admin.hlx.page';
+const DA_ADMIN = 'https://admin.da.live';
 const DEFAULT = { org: 'cpilsworth', site: 'azcom' };
 const APP_PATH = 'tools/site-from-profile/site-from-profile';
 
@@ -25,7 +31,8 @@ const state = {
   name: '',
   busy: false,
   message: null, // { type, text }
-  created: null, // { site, profile }
+  daPermissions: true, // also add Experience Workspace permissions for the profile's users
+  created: null, // { site, profile, permissions: { status, rows, skipped, error } }
 };
 
 // handlers the view calls; set at the end, once they are defined
@@ -76,6 +83,41 @@ function explain(err, what) {
   if (err.status === 429) return `Could not ${what}: the Admin API is rate limiting requests. Wait a few seconds and try again.`;
   return `Could not ${what}: HTTP ${err.status}${detail}.`;
 }
+
+/* ---------- experience workspace config ---------- */
+
+const orgConfigUrl = () => `${DA_ADMIN}/config/${state.org}/`;
+
+// The org config holds every sheet (data, permissions, …); null when the org has none yet.
+async function readOrgConfig() {
+  const res = await fetch(orgConfigUrl(), { headers: { Authorization: `Bearer ${state.token}` }, cache: 'no-store' });
+  if (res.status === 404) return null;
+  if (!res.ok) throw new AdminError(res.status, res.headers.get('x-error'));
+  return res.json();
+}
+
+// Same request the da.live config editor makes: the whole config as one form field.
+async function writeOrgConfig(config) {
+  const body = new FormData();
+  body.append('config', JSON.stringify(config));
+  const res = await fetch(orgConfigUrl(), { method: 'PUT', headers: { Authorization: `Bearer ${state.token}` }, body });
+  if (!res.ok) throw new AdminError(res.status, res.headers.get('x-error'));
+}
+
+function explainDa(err) {
+  if (!(err instanceof AdminError)) return err.message;
+  if (err.status === 401 || err.status === 403) return `your account cannot edit the Experience Workspace config of ${state.org} (it needs write access to CONFIG)`;
+  return `HTTP ${err.status}${err.detail ? ` (${err.detail})` : ''}`;
+}
+
+const permissionComment = (profile) => `Added by New site from profile (${profile})`;
+
+// da.live permission rows for the profile's Admin API roles
+const rowsFor = (site, profile) => permissionRows(
+  site,
+  profile.config?.access?.admin?.role,
+  permissionComment(profile.name),
+);
 
 /* ---------- names ---------- */
 
@@ -145,8 +187,63 @@ function nameHint(name, problem) {
   return ['Preview: ', h('code', {}, `https://${previewHost(name)}/`), ' · Content: ', h('code', {}, `da.live/#/${state.org}/${name}`)];
 }
 
+function renderRows(rows) {
+  return h(
+    'table',
+    { class: 'sfp-rows' },
+    h('thead', {}, h('tr', {}, h('th', {}, 'path'), h('th', {}, 'groups'), h('th', {}, 'actions'))),
+    h('tbody', {}, rows.map((r) => h('tr', {}, h('td', {}, h('code', {}, r.path)), h('td', {}, r.groups), h('td', {}, r.actions)))),
+  );
+}
+
+function renderSkipped(skipped) {
+  if (!skipped.length) return null;
+  return h('p', { class: 'sfp-hint' }, 'Not copied: ', skipped.map((s) => `${s.member} (${s.role}: ${s.reason})`).join('; '), '.');
+}
+
+// What step 3 will add, for the chosen profile and the name typed so far.
+function permissionPreview() {
+  const profile = state.profiles?.find((p) => p.name === state.selected);
+  const name = state.name.trim();
+  if (!state.daPermissions) return [h('p', { class: 'sfp-hint' }, 'Nothing will be added: only the profile\'s users can preview and publish, and nobody new can edit the site in da.live until someone adds permissions.')];
+  if (!profile) return [];
+  const site = name && !nameProblem(name) ? name : '{site}';
+  const { rows, skipped } = rowsFor(site, profile);
+  if (!rows.length) return [h('p', { class: 'sfp-hint' }, `${profile.name} has no users to add.`), renderSkipped(skipped)];
+  return [
+    h('p', { class: 'sfp-hint' }, `Rows added to the permissions sheet of the ${state.org} org config, so the profile's users can also open and edit the site in da.live:`),
+    renderRows(rows),
+    renderSkipped(skipped),
+  ];
+}
+
+function renderPermissionResult(perm) {
+  const link = h('a', { href: `https://da.live/config#/${state.org}/`, target: '_blank', rel: 'noopener' }, `da.live/config#/${state.org}/`);
+  switch (perm?.status) {
+    case 'added':
+      return h('div', {}, h('p', {}, `Experience Workspace permissions added to ${state.org}'s permissions sheet:`), renderRows(perm.rows), renderSkipped(perm.skipped));
+    case 'present':
+      return h('p', {}, 'Experience Workspace permissions for this site were already in the permissions sheet.');
+    case 'no-users':
+      return h('p', {}, 'The profile has no users, so no Experience Workspace permissions were added.');
+    case 'no-sheet':
+      return h('p', {}, `${state.org}'s org config has no permissions sheet, so Experience Workspace access isn't restricted and nothing was added.`);
+    case 'off':
+      return h('p', {}, 'No Experience Workspace permissions were added (you turned this off).');
+    case 'failed':
+      return h(
+        'div',
+        { class: 'sfp-msg sfp-msg-warning' },
+        h('p', {}, `The site was created, but the Experience Workspace permissions could not be added: ${perm.error}. Ask an org admin to add these rows to the permissions sheet at `, link, ':'),
+        renderRows(perm.rows),
+      );
+    default:
+      return null;
+  }
+}
+
 function renderCreated() {
-  const { site } = state.created;
+  const { site, permissions } = state.created;
   const link = (href, text) => h('a', { href, target: '_blank', rel: 'noopener' }, text);
   return h(
     'section',
@@ -158,6 +255,7 @@ function renderCreated() {
       h('li', {}, 'Create the home page, nav and footer in the site\'s folder: ', link(`https://da.live/#/${state.org}/${site}`, `da.live/#/${state.org}/${site}`)),
       h('li', {}, 'Preview them, then open the site: ', link(`https://${previewHost(site)}/`, previewHost(site)), h('span', { class: 'sfp-muted' }, ' (shows the 404 page until something is previewed)')),
     ),
+    renderPermissionResult(permissions),
   );
 }
 
@@ -219,6 +317,7 @@ function render() {
       hint.replaceChildren(...nameHint(state.name.trim(), p));
       hint.className = `sfp-hint${p ? ' sfp-hint-error' : ''}`;
       document.getElementById('sfp-create').disabled = !!p || !state.name.trim() || !state.selected;
+      document.getElementById('sfp-perm-preview')?.replaceChildren(...permissionPreview().filter(Boolean));
     },
   });
 
@@ -232,6 +331,23 @@ function render() {
       h('label', { for: 'sfp-name' }, '2. Name the new site'),
       input,
       h('p', { id: 'sfp-name-hint', class: `sfp-hint${problem ? ' sfp-hint-error' : ''}` }, ...nameHint(name, problem)),
+    ),
+    h(
+      'fieldset',
+      { class: 'sfp-perms' },
+      h('legend', {}, '3. Experience Workspace access'),
+      h(
+        'label',
+        { class: 'sfp-check' },
+        h('input', {
+          type: 'checkbox',
+          checked: state.daPermissions,
+          disabled: state.busy,
+          onchange: (ev) => { state.daPermissions = ev.target.checked; render(); },
+        }),
+        ' Give the profile\'s users access to the site in da.live',
+      ),
+      h('div', { id: 'sfp-perm-preview' }, ...permissionPreview().filter(Boolean)),
     ),
     h(
       'div',
@@ -289,6 +405,28 @@ async function siteExists(name) {
   }
 }
 
+// Adds the profile's users to the org permissions sheet for the new site. Never throws:
+// the site exists by now, so a failure here is reported next to it instead.
+async function addPermissions(site, profile) {
+  if (!state.daPermissions) return { status: 'off' };
+  const { rows, skipped } = rowsFor(site, profile);
+  if (!rows.length) return { status: 'no-users', skipped };
+  try {
+    const current = await readOrgConfig();
+    const merged = mergePermissions(current, rows);
+    if (!merged.hasSheet) return { status: 'no-sheet', rows, skipped };
+    if (!merged.added.length) return { status: 'present', rows, skipped };
+    await writeOrgConfig(merged.config);
+    return {
+      status: 'added', rows: merged.added, skipped,
+    };
+  } catch (err) {
+    return {
+      status: 'failed', rows, skipped, error: explainDa(err),
+    };
+  }
+}
+
 async function create(e) {
   e.preventDefault();
   const name = state.name.trim();
@@ -313,9 +451,14 @@ async function create(e) {
       content: { source: { type: 'markup', url: contentUrl(name) } },
     };
     await admin(`/config/${state.org}/sites/${name}.json`, { method: 'PUT', body });
-    state.created = { site: name, profile: profile.name };
+    state.message = { type: 'info', text: `Created ${name}. Adding Experience Workspace permissions…` };
+    render();
+    const permissions = await addPermissions(name, profile);
+    state.created = { site: name, profile: profile.name, permissions };
     state.name = '';
-    state.message = { type: 'success', text: `Created ${state.org}/${name} from profile ${profile.name}.` };
+    state.message = permissions.status === 'failed'
+      ? { type: 'warning', text: `Created ${state.org}/${name} from profile ${profile.name}, but without Experience Workspace permissions.` }
+      : { type: 'success', text: `Created ${state.org}/${name} from profile ${profile.name}.` };
   } catch (err) {
     state.message = { type: 'error', text: explain(err, `create ${name}`) };
   } finally {
