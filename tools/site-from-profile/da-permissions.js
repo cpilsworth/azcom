@@ -24,9 +24,21 @@ const ROLE_ACCESS = {
   view: ['read', 'read'],
 };
 
-// da.live accepts email addresses (and *@domain wildcards), IMS orgs and IMS groups; Edge
-// Delivery group references from the Admin API have no da.live equivalent.
+// da.live accepts email addresses (and *@domain wildcards), IMS orgs and IMS groups
+// ({orgId}/{group}); Edge Delivery group references from the Admin API have no da.live
+// equivalent.
 const isEmailLike = (member) => /^[^\s@,]+@[^\s@,]+\.[^\s@,]+$/.test(member);
+const IMS_GROUP = /^([a-f0-9]{24})(?:@adobeorg)?\s*\/\s*([^,]+)$/i;
+const IMS_ORG = /^([a-f0-9]{24})(?:@adobeorg)?$/i;
+
+// The member as da.live expects it, or null when da.live has no equivalent.
+function daMember(member) {
+  const group = member.match(IMS_GROUP);
+  if (group) return `${group[1]}/${group[2].trim()}`;
+  const org = member.match(IMS_ORG);
+  if (org) return org[1];
+  return isEmailLike(member) ? member : null;
+}
 
 const raise = (map, member, level) => {
   if ((LEVEL[level] || 0) > (LEVEL[map.get(member)] || 0)) map.set(member, level);
@@ -37,29 +49,33 @@ export const configPath = (site) => `/${site}/CONFIG`;
 
 /**
  * Rows for the org `permissions` sheet that give the profile's users the matching access
- * to one site. Each member gets the highest level any of their roles grants.
+ * to one site. Each member gets the highest level any of their roles grants. `readers`
+ * (from the profile's `editor["site-from-profile"].readers`) get read access to the
+ * content only: there is no read-only Admin API role to keep them in.
  * @returns {{ rows: Array<{path, groups, actions, comments}>,
  *   skipped: Array<{member, role, reason}> }}
  */
-export function permissionRows(site, roles = {}, comment = '') {
+export function permissionRows(site, roles = {}, comment = '', readers = []) {
   const content = new Map();
   const config = new Map();
   const skipped = [];
+  const add = (raw, role, access) => {
+    const member = String(raw).trim();
+    if (!member) return;
+    const id = daMember(member);
+    if (!access) {
+      skipped.push({ member, role, reason: `the ${role} role has no Experience Workspace equivalent` });
+    } else if (!id) {
+      skipped.push({ member, role, reason: 'not an email address or IMS group' });
+    } else {
+      raise(content, id, access[0]);
+      if (access[1]) raise(config, id, access[1]);
+    }
+  };
   Object.entries(roles || {}).forEach(([role, members]) => {
-    (members || []).forEach((raw) => {
-      const member = String(raw).trim();
-      if (!member) return;
-      const access = ROLE_ACCESS[role];
-      if (!access) {
-        skipped.push({ member, role, reason: `the ${role} role has no Experience Workspace equivalent` });
-      } else if (!isEmailLike(member)) {
-        skipped.push({ member, role, reason: 'not an email address' });
-      } else {
-        raise(content, member, access[0]);
-        raise(config, member, access[1]);
-      }
-    });
+    (members || []).forEach((member) => add(member, role, ROLE_ACCESS[role]));
   });
+  (readers || []).forEach((member) => add(member, 'readers', ['read', null]));
   const rows = [];
   [[content, contentPath(site)], [config, configPath(site)]].forEach(([map, path]) => {
     ['write', 'read'].forEach((level) => {

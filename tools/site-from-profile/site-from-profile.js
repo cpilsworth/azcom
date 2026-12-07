@@ -120,10 +120,14 @@ function explainDa(err) {
 const permissionComment = (profile) => `Added by New site from profile (${profile})`;
 
 // da.live permission rows for the profile's Admin API roles
+// read-only da.live members kept in the profile (no Admin API role is read-only)
+const profileReaders = (profile) => profile?.config?.editor?.['site-from-profile']?.readers || [];
+
 const rowsFor = (site, profile) => permissionRows(
   site,
   profile.config?.access?.admin?.role,
   permissionComment(profile.name),
+  profileReaders(profile),
 );
 
 /* ---------- names ---------- */
@@ -193,6 +197,8 @@ function renderProfile(p, onSelect) {
         h('dd', {}, describeCode(cfg.code)),
         h('dt', {}, 'Access'),
         h('dd', {}, describeAccess(cfg.access)),
+        profileReaders(p).length ? h('dt', {}, 'Readers') : null,
+        profileReaders(p).length ? h('dd', {}, `${profileReaders(p).join(', ')} (read-only in da.live)`) : null,
       ),
     ),
   );
