@@ -10,12 +10,18 @@
  * Profile roles only cover preview and publish. Editing in Experience Workspace is
  * controlled by the `permissions` sheet of the org config (admin.da.live), so the app also
  * adds rows there giving the profile's users matching access to the new site.
+ *
+ * Sites can instead keep their content in Source Bus (Helix 6, api.aem.live). Those are
+ * created through the newer Admin API at api.aem.live, and editing their content is
+ * guarded by the Admin API roles themselves (preview:read/write/delete), so the profile's
+ * users can edit them without any da.live permission rows.
  */
 // eslint-disable-next-line import/no-unresolved
 import DA_SDK from 'https://da.live/nx/utils/sdk.js';
 import { permissionRows, mergePermissions } from './da-permissions.js';
 
 const ADMIN = 'https://admin.hlx.page';
+const AEM_API = 'https://api.aem.live';
 const DA_ADMIN = 'https://admin.da.live';
 const DEFAULT = { org: 'cpilsworth', site: 'azcom' };
 const APP_PATH = 'tools/site-from-profile/site-from-profile';
@@ -31,6 +37,7 @@ const state = {
   name: '',
   busy: false,
   message: null, // { type, text }
+  store: 'da', // where the site's content lives: da (Experience Workspace folder) | sourcebus
   daPermissions: true, // also add Experience Workspace permissions for the profile's users
   created: null, // { site, profile, permissions: { status, rows, skipped, error } }
 };
@@ -64,10 +71,10 @@ class AdminError extends Error {
   }
 }
 
-async function admin(path, { method = 'GET', body } = {}) {
+async function admin(path, { method = 'GET', body, base = ADMIN } = {}) {
   const headers = { Authorization: `Bearer ${state.token}` };
   if (body) headers['content-type'] = 'application/json';
-  const res = await fetch(`${ADMIN}${path}`, {
+  const res = await fetch(`${base}${path}`, {
     method, headers, body: body ? JSON.stringify(body) : undefined, cache: 'no-store',
   });
   if (!res.ok) throw new AdminError(res.status, res.headers.get('x-error'));
@@ -123,6 +130,16 @@ const rowsFor = (site, profile) => permissionRows(
 
 const previewHost = (site) => `main--${site}--${state.org}.aem.page`;
 const contentUrl = (site) => `https://content.da.live/${state.org}/${site}/`;
+const isSourceBus = () => state.store === 'sourcebus';
+
+// Site config endpoint: Source Bus sites use the Helix 6 Admin API at api.aem.live.
+const siteConfig = (site) => (isSourceBus()
+  ? { base: AEM_API, path: `/${state.org}/sites/${site}/config.json` }
+  : { base: ADMIN, path: `/config/${state.org}/sites/${site}.json` });
+
+const contentSource = (site) => (isSourceBus()
+  ? { type: 'sourcebus' }
+  : { type: 'markup', url: contentUrl(site) });
 
 // A site name is part of the hostname main--{site}--{org}.aem.page: lowercase letters,
 // digits and single hyphens, and the whole label at most 63 characters.
@@ -184,7 +201,8 @@ function renderProfile(p, onSelect) {
 function nameHint(name, problem) {
   if (problem) return [problem];
   if (!name) return ['Lowercase letters, digits and hyphens. The name becomes part of the preview URL.'];
-  return ['Preview: ', h('code', {}, `https://${previewHost(name)}/`), ' · Content: ', h('code', {}, `da.live/#/${state.org}/${name}`)];
+  const where = isSourceBus() ? `Source Bus, edited at da.live/#/${state.org}/${name}` : `da.live/#/${state.org}/${name}`;
+  return ['Preview: ', h('code', {}, `https://${previewHost(name)}/`), ' · Content: ', h('code', {}, where)];
 }
 
 function renderRows(rows) {
@@ -205,6 +223,7 @@ function renderSkipped(skipped) {
 function permissionPreview() {
   const profile = state.profiles?.find((p) => p.name === state.selected);
   const name = state.name.trim();
+  if (isSourceBus()) return [h('p', { class: 'sfp-hint' }, 'Nothing to add: on Source Bus, editing is controlled by the Admin API roles, so the profile\'s authors, publishers and admins can edit the site in da.live as soon as it exists, and changes to the profile apply to it.')];
   if (!state.daPermissions) return [h('p', { class: 'sfp-hint' }, 'Nothing will be added: only the profile\'s users can preview and publish, and nobody new can edit the site in da.live until someone adds permissions.')];
   if (!profile) return [];
   const site = name && !nameProblem(name) ? name : '{site}';
@@ -220,6 +239,8 @@ function permissionPreview() {
 function renderPermissionResult(perm) {
   const link = h('a', { href: `https://da.live/config#/${state.org}/`, target: '_blank', rel: 'noopener' }, `da.live/config#/${state.org}/`);
   switch (perm?.status) {
+    case 'sourcebus':
+      return h('p', {}, 'Editing access comes from the profile\'s roles (Source Bus), so no da.live permissions were needed.');
     case 'added':
       return h('div', {}, h('p', {}, `Experience Workspace permissions added to ${state.org}'s permissions sheet:`), renderRows(perm.rows), renderSkipped(perm.skipped));
     case 'present':
@@ -259,6 +280,24 @@ function renderCreated() {
   );
 }
 
+function storeOption(value, label, hint, onSelect) {
+  const id = `sfp-store-${value}`;
+  return h(
+    'div',
+    { class: 'sfp-store' },
+    h('input', {
+      type: 'radio',
+      name: 'store',
+      id,
+      value,
+      checked: state.store === value,
+      disabled: state.busy,
+      onchange: () => onSelect(value),
+    }),
+    h('label', { for: id }, h('span', { class: 'sfp-store-name' }, label), h('span', { class: 'sfp-hint' }, hint)),
+  );
+}
+
 function render() {
   const name = state.name.trim();
   const problem = name ? nameProblem(name) : null;
@@ -266,6 +305,12 @@ function render() {
   const select = (profile) => {
     state.selected = profile;
     state.created = null;
+    render();
+  };
+  const selectStore = (store) => {
+    state.store = store;
+    state.created = null;
+    state.message = null;
     render();
   };
 
@@ -335,8 +380,15 @@ function render() {
     h(
       'fieldset',
       { class: 'sfp-perms' },
-      h('legend', {}, '3. Experience Workspace access'),
-      h(
+      h('legend', {}, '3. Content store'),
+      storeOption('da', 'Experience Workspace folder', `Content in da.live at content.da.live/${state.org}/{site}. Editing needs rows in the org's permissions sheet (step 4).`, selectStore),
+      storeOption('sourcebus', 'Source Bus (Helix 6)', 'Content in api.aem.live, still edited in da.live. Editing is controlled by the profile\'s roles.', selectStore),
+    ),
+    h(
+      'fieldset',
+      { class: 'sfp-perms' },
+      h('legend', {}, '4. Experience Workspace access'),
+      isSourceBus() ? null : h(
         'label',
         { class: 'sfp-check' },
         h('input', {
@@ -397,7 +449,8 @@ async function loadProfiles() {
 
 async function siteExists(name) {
   try {
-    await admin(`/config/${state.org}/sites/${name}.json`);
+    const { base, path } = siteConfig(name);
+    await admin(path, { base });
     return true;
   } catch (err) {
     if (err instanceof AdminError && err.status === 404) return false;
@@ -408,6 +461,7 @@ async function siteExists(name) {
 // Adds the profile's users to the org permissions sheet for the new site. Never throws:
 // the site exists by now, so a failure here is reported next to it instead.
 async function addPermissions(site, profile) {
+  if (isSourceBus()) return { status: 'sourcebus' };
   if (!state.daPermissions) return { status: 'off' };
   const { rows, skipped } = rowsFor(site, profile);
   if (!rows.length) return { status: 'no-users', skipped };
@@ -448,9 +502,10 @@ async function create(e) {
     }
     const body = {
       extends: { profile: profile.name },
-      content: { source: { type: 'markup', url: contentUrl(name) } },
+      content: { source: contentSource(name) },
     };
-    await admin(`/config/${state.org}/sites/${name}.json`, { method: 'PUT', body });
+    const { base, path } = siteConfig(name);
+    await admin(path, { method: 'PUT', body, base });
     state.message = { type: 'info', text: `Created ${name}. Adding Experience Workspace permissions…` };
     render();
     const permissions = await addPermissions(name, profile);

@@ -114,3 +114,9 @@ html, body {
 .sfp-created > div { margin-top: 10px; }
 .sfp-created > p { margin: 0 0 4px; }
 .sfp-created > div > p { margin: 0 0 4px; }
+
+.sfp-store { display: flex; gap: 8px; align-items: flex-start; }
+.sfp .sfp-store input { margin: 3px 0 0; accent-color: var(--sfp-accent); }
+.sfp-store label { display: flex; flex-direction: column; gap: 2px; cursor: pointer; }
+.sfp-store .sfp-hint { margin: 0; }
+.sfp-store-name { font-weight: 600; }
