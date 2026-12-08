@@ -82,10 +82,6 @@ function explain(err, what) {
   return `Could not ${what}: HTTP ${err.status}${detail}.`;
 }
 
-// read-only members kept in the profile's metadata; no Admin API role is read-only, so
-// they get no access to Helix 6 sites
-const profileReaders = (profile) => profile?.config?.editor?.['site-from-profile']?.readers || [];
-
 /* ---------- names ---------- */
 
 const previewHost = (site) => `main--${site}--${state.org}.aem.page`;
@@ -113,7 +109,7 @@ function describeCode(code) {
 }
 
 // Everyone with access to sites made from the profile, one entry per user or group,
-// with all of their roles; readers are the read-only da.live users from the app's metadata.
+// with all of their roles (`view` is the read-only role).
 function profileUsers(p) {
   const users = new Map();
   const add = (member, role) => {
@@ -123,7 +119,6 @@ function profileUsers(p) {
   Object.entries(p.config?.access?.admin?.role || {}).forEach(([role, members]) => {
     [].concat(members || []).forEach((m) => add(m, role));
   });
-  profileReaders(p).forEach((m) => add(m, 'read-only, not applied: Helix 6 has no read-only role'));
   return [...users].map(([member, roles]) => ({ member, roles }));
 }
 
@@ -133,7 +128,7 @@ function describeUsers(p) {
   return h(
     'ul',
     { class: 'sfp-users' },
-    users.map(({ member, roles }) => h('li', {}, member, h('span', { class: 'sfp-muted' }, ` — ${roles.join(', ')}`))),
+    users.map(({ member, roles }) => h('li', {}, member, h('span', { class: 'sfp-muted' }, ` — ${roles.map((r) => (r === 'view' ? 'view (read-only)' : r)).join(', ')}`))),
   );
 }
 
