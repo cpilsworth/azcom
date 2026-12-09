@@ -1,0 +1,13 @@
+{
+  "variantName": "press-release-list",
+  "baseBlock": "custom",
+  "canonicalModel": "standalone",
+  "dynamic": true,
+  "sourceUrl": "https://www.astrazeneca.com/media-centre/press-releases.html",
+  "visualCharacteristics": "Full-width filter bar ('Recommended tags' pill row plus a 'More filters' toggle with boxed chevron) over a single centred column (~818px) of press releases. Each item is one link: serif title (wraps to 2 lines) above a small date ('08 December 2026'), separated by a light 1px rule. A small bold-italic 'Latest' label sits above the list; a centred 'Load more +' text button ends it.",
+  "contentPattern": "Configuration only, two-column key/value rows: Heading | Latest; Source | /media-centre/press-releases/query-index.json; Limit | 10; Load more | 10; Filters | Corporate and financial, Partnering, Science, Sustainability. No items are authored - they are fetched from the query index (columns path, title, date, tags), sorted newest first.",
+  "options": [],
+  "memberVariantIds": [],
+  "usage": "Use on listing pages (press releases, news) that show a filterable, paged list of pages from a query index. Every row is optional: Heading defaults to 'Latest', Source to /media-centre/press-releases/query-index.json, Limit and Load more to 10. Omit Filters to hide the recommended tag pills (the More filters panel still offers tags and years found in the index).",
+  "reuseGuidance": "Reuse for any date-ordered list of pages driven by a query index with path/title/date/tags columns by pointing Source at a different index. Do not author individual items in the block."
+}

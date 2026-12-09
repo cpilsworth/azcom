@@ -1,0 +1,12 @@
+{
+  "variantName": "hero-panel",
+  "baseBlock": "hero",
+  "canonicalModel": "standalone",
+  "sourceUrl": "https://www.astrazeneca.com/media-centre/press-releases.html",
+  "visualCharacteristics": "Full-bleed background image with a white content panel inset on the left (desktop), holding a large italic serif heading, a short paragraph and an outlined CTA button with a chevron. On mobile the image stacks above the panel.",
+  "contentPattern": "Row 1: background image. Row 2: heading (h2), paragraph(s), CTA link in its own paragraph. Image and text may also be authored in a single cell.",
+  "options": [],
+  "memberVariantIds": [],
+  "usage": "Promotional teaser that points to related content (e.g. 'Press release archive' with an 'Explore archive' link).",
+  "reuseGuidance": "Use when the text needs to sit in a solid panel over a photo. For a page-title hero with text directly on the image, use hero."
+}

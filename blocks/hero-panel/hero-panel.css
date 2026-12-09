@@ -1,0 +1,93 @@
+/* hero-panel — the source's .image-panel-feature (--left, --bg-center).
+   Source breakpoints: 600px (photo becomes the background) and 960px (wider panel). */
+.hero-panel {
+  position: relative;
+  color: var(--az-text);
+  font-family: var(--font-hn);
+  font-size: 16px;
+  line-height: 20px;
+}
+
+/* mobile: the photo is a 320px band above the panel */
+.hero-panel .hero-panel-media {
+  position: relative;
+  height: 320px;
+  overflow: hidden;
+}
+
+.hero-panel .hero-panel-media picture,
+.hero-panel .hero-panel-media img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.hero-panel .hero-panel-media img {
+  object-fit: cover;
+  object-position: 50% 0;
+}
+
+.hero-panel .hero-panel-content {
+  position: relative;
+  padding: 30px 20px;
+  background-color: #fff;
+}
+
+.hero-panel .hero-panel-content h2 {
+  margin: 0 0 10px;
+  color: var(--az-text);
+  font: italic 300 30px/36px var(--font-lexia);
+  letter-spacing: 0.9px;
+}
+
+.hero-panel .hero-panel-content p {
+  margin: 0 0 20px;
+  font-size: 14px;
+  font-weight: 300;
+  line-height: 20px;
+  letter-spacing: 0.3px;
+}
+
+.hero-panel .hero-panel-content p.button-container {
+  margin: 25px 0 0;
+}
+
+/* overlay: the photo fills the block, the white panel sits on the left of the container */
+@media (width >= 600px) {
+  .hero-panel {
+    padding: 50px max(20px, calc((100% - var(--container)) / 2 + 20px));
+  }
+
+  .hero-panel .hero-panel-media {
+    position: absolute;
+    inset: 0;
+    height: auto;
+  }
+
+  .hero-panel .hero-panel-content {
+    width: 300px;
+    min-height: 250px;
+  }
+
+  .hero-panel .hero-panel-content h2 {
+    font-size: 42px;
+    line-height: 48px;
+    letter-spacing: 1.1px;
+  }
+
+  .hero-panel.no-image .hero-panel-content {
+    width: auto;
+  }
+}
+
+@media (width >= 960px) {
+  .hero-panel .hero-panel-media img {
+    object-position: 50% 25%;
+  }
+
+  .hero-panel .hero-panel-content {
+    width: 350px;
+    min-height: 350px;
+    padding: 50px 40px;
+  }
+}

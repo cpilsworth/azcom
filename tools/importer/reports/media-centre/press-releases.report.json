@@ -1,0 +1,14 @@
+{
+  "status": "success",
+  "url": "https://www.astrazeneca.com/media-centre/press-releases.html",
+  "path": "media-centre/press-releases",
+  "timestamp": "2026-12-08T23:34:19.711Z",
+  "title": "Press Releases - AstraZeneca",
+  "template": "press-releases-listing",
+  "blocks": [
+    "press-release-list",
+    "hero-panel",
+    "cards-icon-circle"
+  ],
+  "importScript": "deeb5caf20b8"
+}
