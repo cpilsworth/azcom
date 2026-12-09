@@ -1,0 +1,434 @@
+/* press-release-list — the source's .az-filter-items--pressReleases (dn-style list) */
+
+/* block */
+.press-release-list {
+  display: block;
+  padding-top: 72px;
+  color: var(--az-ink);
+  font: 400 16px/20px var(--font-hn);
+}
+
+.press-release-list [hidden] {
+  display: none !important;
+}
+
+.press-release-list button {
+  margin: 0;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.press-release-list button:focus-visible,
+.press-release-list .press-release-list-item a:focus-visible {
+  outline: 1px dotted var(--az-text);
+}
+
+/* filter bar (header region) */
+.press-release-list .press-release-list-filters {
+  display: flex;
+  flex-direction: column;
+  padding: 0 max(20px, calc((100% - var(--container)) / 2 + 20px));
+}
+
+.press-release-list .press-release-list-recommended {
+  padding-bottom: 30px;
+}
+
+.press-release-list .press-release-list-label {
+  margin: 0;
+  color: var(--az-text);
+  font: italic 700 14px/20px var(--font-lexia);
+  letter-spacing: 0.6px;
+}
+
+.press-release-list .press-release-list-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 15px;
+  padding-top: 15px;
+}
+
+.press-release-list .press-release-list-pill {
+  padding: 5px 10px;
+  border: 1px solid #d8dfde;
+  border-radius: 28px;
+  background: #fff;
+  color: var(--az-text);
+  font: italic 400 12px/17.14px var(--font-lexia);
+  letter-spacing: 0.6px;
+  text-align: center;
+}
+
+.press-release-list .press-release-list-pill:hover {
+  background: var(--az-rule);
+}
+
+.press-release-list .press-release-list-pill[aria-pressed='true'] {
+  border-color: #d0006f;
+  background: #d0006f;
+  color: #fff;
+}
+
+.press-release-list .press-release-list-pill[aria-pressed='true']:hover {
+  border-color: var(--az-magenta);
+  background: var(--az-magenta);
+}
+
+/* "More filters" toggle: a full-width outlined button on mobile */
+.press-release-list .press-release-list-toggle {
+  display: block;
+  width: 100%;
+  padding: 16px 0;
+  border: 1px solid var(--az-text);
+  border-radius: 2px;
+  background: #fff;
+  color: var(--az-text);
+  font: 300 16px/20px var(--font-lexia);
+  letter-spacing: 0.8px;
+  text-align: center;
+}
+
+.press-release-list .press-release-list-toggle-icon {
+  display: none;
+}
+
+/* more filters panel */
+.press-release-list .press-release-list-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  padding: 0 max(20px, calc((100% - var(--container)) / 2 + 20px)) 30px;
+  border-bottom: 2px solid var(--az-rule);
+  background: #fff;
+}
+
+.press-release-list .press-release-list-group {
+  padding: 25px 0;
+  border-bottom: 1px solid var(--az-rule);
+}
+
+.press-release-list .press-release-list-group:last-of-type {
+  border-bottom: 0;
+}
+
+.press-release-list .press-release-list-apply {
+  width: 100%;
+  padding: 16px;
+  border: 1px solid var(--az-text);
+  border-radius: 3px;
+  background: #fff;
+  color: var(--az-text);
+  font: italic 700 16px/20px var(--font-lexia);
+  letter-spacing: 0.8px;
+  text-align: center;
+}
+
+.press-release-list .press-release-list-apply:hover {
+  text-decoration: underline;
+}
+
+/* results region */
+.press-release-list .press-release-list-main {
+  display: flex;
+  flex-direction: column;
+  max-width: var(--container);
+  margin: 0 auto;
+  padding: 0 20px 65px;
+}
+
+.press-release-list .press-release-list-heading,
+.press-release-list .press-release-list-items,
+.press-release-list .press-release-list-empty {
+  width: 100%;
+  max-width: 818px;
+  margin-inline: auto;
+}
+
+.press-release-list .press-release-list-heading {
+  margin-block: 0;
+  padding: 14px 0;
+  color: var(--az-ink);
+  font: italic 700 14px/20px var(--font-lexia);
+  letter-spacing: 0.6px;
+}
+
+/* the source shows no running count until filters are applied; keep it for screen readers */
+.press-release-list .press-release-list-count {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* applied filters: "N Results Containing:" + removable chips, above the list */
+.press-release-list .press-release-list-selected {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 23px 10px;
+  order: -1;
+  padding-bottom: 23px;
+}
+
+.press-release-list .press-release-list-main:has(.press-release-list-selected:not([hidden])) .press-release-list-heading {
+  display: none;
+}
+
+.press-release-list .press-release-list-selected-label {
+  flex: 0 0 100%;
+  margin-bottom: -23px;
+  padding: 25px 0 12px;
+  color: var(--az-text);
+  font: italic 400 14px/20px var(--font-lexia);
+  letter-spacing: 0.6px;
+}
+
+.press-release-list .press-release-list-chip {
+  position: relative;
+  padding: 6px 32px 6px 10px;
+  border: 1px solid var(--az-rule-2);
+  border-radius: 0;
+  background: #fff;
+  color: var(--az-text);
+  font: italic 400 14px/20px var(--font-lexia);
+  letter-spacing: 0.6px;
+}
+
+.press-release-list .press-release-list-chip:hover {
+  background: var(--az-rule);
+}
+
+.press-release-list .press-release-list-chip-remove {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  font-size: 0;
+  line-height: 1;
+}
+
+.press-release-list .press-release-list-chip-remove::before {
+  content: '\e94b';
+  color: #d0006f;
+  font: normal 400 10px/1 az-webfont, sans-serif;
+}
+
+/* text-only result items */
+.press-release-list .press-release-list-items {
+  margin-block: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.press-release-list .press-release-list-item {
+  margin: 0 0 30px;
+  padding: 0 0 20px;
+  border-bottom: 1px solid var(--az-rule);
+}
+
+.press-release-list .press-release-list-item a:any-link {
+  display: block;
+  color: var(--az-text);
+  font: 400 16px/20px var(--font-hn);
+  text-decoration: none;
+}
+
+.press-release-list .press-release-list-title {
+  display: block;
+  font: 400 16px/20px var(--font-lexia);
+  letter-spacing: 1px;
+}
+
+/* the source's inline date sits 5px under the title inside a 20px line; a block keeps that
+   box in both standards and quirks rendering */
+.press-release-list .press-release-list-item time {
+  display: block;
+  padding: 5px 0 2px;
+  font: 400 11px/13px var(--font-hn);
+  letter-spacing: 0.6px;
+}
+
+.press-release-list .press-release-list-empty {
+  margin-block: 32px;
+  color: var(--az-text);
+  font: italic 400 14px/20px var(--font-lexia);
+  letter-spacing: 0.6px;
+  text-align: center;
+}
+
+/* "Load more +" */
+.press-release-list .press-release-list-more {
+  align-self: center;
+  padding: 1px 6px;
+  border: 0;
+  background: none;
+  color: var(--az-text);
+  font: italic 700 16px/20px var(--font-lexia);
+  letter-spacing: 0.8px;
+  text-align: center;
+}
+
+.press-release-list .press-release-list-more:hover > span:first-child {
+  text-decoration: underline;
+}
+
+.press-release-list .press-release-list-more-icon {
+  font-size: 0;
+  line-height: 0;
+}
+
+.press-release-list .press-release-list-more-icon::before {
+  content: '\e93c';
+
+  /* 10px icon margin plus the word space the source keeps before its ::after icon */
+  margin-left: 15px;
+  font: normal 400 10px/1 az-webfont, sans-serif;
+}
+
+.press-release-list.is-loading .press-release-list-main {
+  min-height: 400px;
+}
+
+@media (width >= 600px) {
+  .press-release-list {
+    padding-top: 50px;
+  }
+
+  .press-release-list .press-release-list-filters {
+    flex-direction: row;
+    align-items: flex-start;
+    padding-bottom: 20px;
+    border-bottom: 2px solid var(--az-rule);
+  }
+
+  .press-release-list .press-release-list-recommended {
+    flex: 0 0 65.9574%;
+    min-height: 110px;
+    padding-bottom: 0;
+    transition: opacity 0.3s linear;
+  }
+
+  .press-release-list .press-release-list-filters:has(.press-release-list-toggle[aria-expanded='true']) .press-release-list-recommended {
+    visibility: hidden;
+    opacity: 0;
+  }
+
+  .press-release-list .press-release-list-pills {
+    gap: 15px 10px;
+  }
+
+  .press-release-list .press-release-list-pill {
+    padding: 4px 16px;
+  }
+
+  .press-release-list .press-release-list-toggle {
+    display: inline-block;
+    width: auto;
+    margin: 36px 0 0 auto;
+    padding: 0;
+    border: 0;
+    background: none;
+    font-size: 14px;
+    line-height: 20px;
+    letter-spacing: 0.5px;
+  }
+
+  .press-release-list .press-release-list-toggle-icon {
+    display: inline-block;
+    width: 26px;
+    height: 28px;
+    margin: -2px 0 0 10px;
+    padding: 8px 0;
+    border: 1px solid var(--az-rule-2);
+    font: normal 400 11px/1 az-webfont, sans-serif;
+    text-align: center;
+  }
+
+  .press-release-list .press-release-list-toggle-icon::before {
+    content: '\e90e';
+  }
+
+  .press-release-list .press-release-list-toggle[aria-expanded='true'] .press-release-list-toggle-icon::before {
+    content: '\e911';
+  }
+
+  .press-release-list .press-release-list-apply {
+    justify-self: start;
+    width: auto;
+    margin-top: 30px;
+  }
+
+  .press-release-list .press-release-list-title {
+    font-size: 18px;
+    line-height: 22px;
+    letter-spacing: 1.12px;
+  }
+
+  .press-release-list .press-release-list-more {
+    margin-top: 30px;
+  }
+}
+
+@media (width >= 960px) {
+  .press-release-list .press-release-list-recommended {
+    min-height: 55px;
+  }
+
+  .press-release-list .press-release-list-pills {
+    gap: 7px 10px;
+    padding-top: 7px;
+  }
+
+  .press-release-list .press-release-list-pill {
+    padding: 1px 11px;
+    border-radius: 24px;
+  }
+
+  .press-release-list .press-release-list-toggle {
+    margin-top: 28px;
+  }
+
+  .press-release-list .press-release-list-panel {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .press-release-list .press-release-list-group {
+    padding: 30px 20px 0 0;
+    border-bottom: 0;
+  }
+
+  .press-release-list .press-release-list-apply {
+    grid-column: 1 / -1;
+  }
+
+  .press-release-list .press-release-list-heading {
+    margin-block: 10px;
+  }
+}
+
+/* breadcrumb default content that shares this block's section */
+main > .section.press-release-list-container > .default-content-wrapper {
+  max-width: var(--container);
+  margin: 0 auto;
+  padding: 0 20px 50px;
+  color: var(--az-text);
+  font: 300 14px/20px var(--font-hn);
+  letter-spacing: 0.3px;
+}
+
+main > .section.press-release-list-container > .default-content-wrapper p {
+  margin: 10px 0;
+}
+
+main > .section.press-release-list-container > .default-content-wrapper strong {
+  font-weight: 700;
+}
+
+main > .section.press-release-list-container > .default-content-wrapper a:any-link {
+  color: var(--az-link);
+  font-weight: 700;
+  text-decoration: underline;
+}

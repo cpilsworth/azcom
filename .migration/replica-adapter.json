@@ -25,7 +25,7 @@
     }
   },
   "screenshots": {
-    "capturedAt": "2026-11-11T16:30:41.027Z",
+    "capturedAt": "2026-12-08T23:57:06.079Z",
     "pages": [
       {
         "slug": "www_astrazeneca_com_media-centre_press-releases_2026_h1-and-q2-2026-results_html--0ff6f7f5",
@@ -38,11 +38,17 @@
         "captured": 0,
         "total": 2,
         "url": "https://aem-20261111--azcom--cpilsworth.aem.page/media-centre/press-releases/2026/trixeo-recommended-for-approval-in-the-eu-by-chmp-for-the-maintenance-treatment-of-asthma"
+      },
+      {
+        "slug": "www_astrazeneca_com_media-centre_press-releases_html--01a858e3",
+        "captured": 3,
+        "total": 3,
+        "url": "http://localhost:3000/content/media-centre/press-releases"
       }
     ],
     "variants": {
-      "total": 11,
-      "cropped": 10
+      "total": 14,
+      "cropped": 13
     }
   }
 }

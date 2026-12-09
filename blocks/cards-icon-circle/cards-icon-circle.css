@@ -1,0 +1,121 @@
+/* cards-icon-circle — the source's .promo-tiles-v2 (l-four-block): outlined icon circle,
+   lexia title and italic caption; the whole tile follows the title link.
+   Source breakpoints: 600px (37.5em) and 960px (60em). */
+.cards-icon-circle {
+  max-width: var(--container);
+  margin: 40px auto 60px;
+  padding: 0 50px;
+  color: var(--az-text);
+}
+
+.cards-icon-circle ul:has(> .cards-icon-circle-card) {
+  display: flex;
+  flex-direction: column;
+  gap: 40px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cards-icon-circle .cards-icon-circle-card {
+  position: relative;
+  text-align: center;
+}
+
+.cards-icon-circle .cards-icon-circle-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 120px;
+  height: 120px;
+  margin: 0 auto 30px;
+  border: 1px solid #d8d9d9;
+  border-radius: 50%;
+}
+
+.cards-icon-circle .cards-icon-circle-icon a,
+.cards-icon-circle .cards-icon-circle-icon picture {
+  display: block;
+}
+
+.cards-icon-circle .cards-icon-circle-icon img {
+  width: 100px;
+  height: 100px;
+  object-fit: contain;
+}
+
+.cards-icon-circle .cards-icon-circle-body h3 {
+  margin: 0 0 10px;
+  font-family: var(--font-lexia);
+  font-size: 21px;
+  font-weight: 400;
+  line-height: 26px;
+  letter-spacing: 0.9px;
+}
+
+.cards-icon-circle .cards-icon-circle-body p {
+  margin: 0;
+  font-family: var(--font-lexia);
+  font-size: 14px;
+  font-style: italic;
+  font-weight: 400;
+  line-height: 20px;
+  letter-spacing: 0.6px;
+}
+
+.cards-icon-circle .cards-icon-circle-body a:any-link {
+  color: inherit;
+  text-decoration: none;
+}
+
+/* whole tile is the link: stretch the title link over the card */
+.cards-icon-circle .cards-icon-circle-body h3 a:any-link::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+}
+
+/* Experience Workspace edit mode: keep the caption reachable for editing */
+.cards-icon-circle .prosemirror-editor h3 a:any-link::after {
+  content: none;
+}
+
+@media (width >= 600px) {
+  .cards-icon-circle {
+    margin: 60px auto 80px;
+    padding: 0;
+  }
+
+  .cards-icon-circle ul:has(> .cards-icon-circle-card) {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 15px 2.1277%;
+  }
+
+  .cards-icon-circle .cards-icon-circle-card {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 290px;
+    margin: 0 auto;
+    padding: 0 20px;
+  }
+
+  .cards-icon-circle .cards-icon-circle-body h3 {
+    font-size: 23px;
+    line-height: 30px;
+    letter-spacing: 1.05px;
+  }
+
+  .cards-icon-circle .cards-icon-circle-card:has(a[href]):is(:hover, :focus-within) .cards-icon-circle-body {
+    text-decoration: underline;
+  }
+}
+
+@media (width >= 960px) {
+  .cards-icon-circle ul:has(> .cards-icon-circle-card) {
+    grid-template-columns: repeat(4, 1fr);
+    gap: 0 2.1277%;
+  }
+}

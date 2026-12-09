@@ -1,0 +1,12 @@
+{
+  "variantName": "cards-icon-circle",
+  "baseBlock": "cards",
+  "canonicalModel": "standalone",
+  "sourceUrl": "https://www.astrazeneca.com/media-centre/press-releases.html",
+  "visualCharacteristics": "Row of four centred tiles, each with a small icon inside a large outlined circle, a linked serif title below, and an italic one-line caption.",
+  "contentPattern": "One row per tile: cell 1 icon image; cell 2 h3 title (usually linked) and a caption paragraph.",
+  "options": [],
+  "memberVariantIds": [],
+  "usage": "Contact and follow links such as Subscribe, Follow us, LinkedIn and Contacts at the foot of media pages.",
+  "reuseGuidance": "Use for short icon-plus-label links. For image cards with longer text, use cards."
+}
